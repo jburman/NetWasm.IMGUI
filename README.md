@@ -2,6 +2,8 @@
 
 **A WebGPU-backed Immediate Mode UI primitives library for C# compiled to standalone WebAssembly via [NetWasm](https://github.com/zion-sati/NetWasm).**
 
+**[Try the Live Online Samples](https://ambitious-mud-0ec34900f.8.azurestaticapps.net/)** — Showcase & 2K Stress Test · Notepad Clone · Space Invaders
+
 `NetWasm.IMGUI` provides the rendering, three-pass flex layout, DPR-aware text shaping/atlas, input handling, and interactive primitives needed to build 60–120 FPS tool-grade UIs, editors, and games in pure C# with zero external JavaScript build tools.
 
 ---
@@ -19,11 +21,13 @@
 
 ## Sample Applications
 
-| Sample | Release `.wasm` | Highlights | Run Locally |
-| --- | ---: | --- | --- |
-| [**Showcase & 2K Stress Test**](samples/NetWasm.IMGUI.Demo) | 273 KB | Multi-pane editor, live theme/radius/font sliders, procedural `Image` batch split, 1,000-row virtualized list, `Popup` & `Tooltip`, 2,000-primitive animated stress test | `dotnet run --project samples/NetWasm.IMGUI.Demo` |
-| [**Notepad Clone**](samples/NetWasm.IMGUI.Notepad) | 226 KB | Monospace multiline editor with line numbers, word wrap, bounded Undo/Redo (`Ctrl+Z`/`Ctrl+Y`), Find & Replace (`Ctrl+F`), local file Open/Save, unsaved-changes confirmation popup | `dotnet run --project samples/NetWasm.IMGUI.Notepad` |
-| [**Space Invaders**](samples/NetWasm.IMGUI.SpaceInvaders) | 186 KB | 60 FPS arcade game with 5×11 animated alien formation, Mystery UFO, 4 destructible pixel-grid shields, particle bursts, procedural badge texture, and HUD/pause overlays | `dotnet run --project samples/NetWasm.IMGUI.SpaceInvaders` |
+Live host: **https://ambitious-mud-0ec34900f.8.azurestaticapps.net/**
+
+| Sample | Live Demo | Release `.wasm` | Highlights | Run Locally |
+| --- | --- | ---: | --- | --- |
+| [**Showcase & 2K Stress Test**](samples/NetWasm.IMGUI.Demo) | [Launch](https://ambitious-mud-0ec34900f.8.azurestaticapps.net/demo/) | 273 KB | Multi-pane editor, live theme/radius/font sliders, procedural `Image` batch split, 1,000-row virtualized list, `Popup` & `Tooltip`, 2,000-primitive animated stress test | `dotnet run --project samples/NetWasm.IMGUI.Demo` |
+| [**Notepad Clone**](samples/NetWasm.IMGUI.Notepad) | [Launch](https://ambitious-mud-0ec34900f.8.azurestaticapps.net/notepad/) | 226 KB | Monospace multiline editor with line numbers, word wrap, bounded Undo/Redo (`Ctrl+Z`/`Ctrl+Y`), Find & Replace (`Ctrl+F`), local file Open/Save, unsaved-changes confirmation popup | `dotnet run --project samples/NetWasm.IMGUI.Notepad` |
+| [**Space Invaders**](samples/NetWasm.IMGUI.SpaceInvaders) | [Launch](https://ambitious-mud-0ec34900f.8.azurestaticapps.net/space-invaders/) | 186 KB | 60 FPS arcade game with 5×11 animated alien formation, Mystery UFO, 4 destructible pixel-grid shields, particle bursts, procedural badge texture, and HUD/pause overlays | `dotnet run --project samples/NetWasm.IMGUI.SpaceInvaders` |
 
 ---
 
