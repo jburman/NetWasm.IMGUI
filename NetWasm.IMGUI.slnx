@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NetWasm.IMGUI/NetWasm.IMGUI.csproj" />
+    <Project Path="src/NetWasm.IMGUI.Browser/NetWasm.IMGUI.Browser.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/NetWasm.IMGUI.Demo/NetWasm.IMGUI.Demo.csproj" />
+    <Project Path="samples/NetWasm.IMGUI.Notepad/NetWasm.IMGUI.Notepad.csproj" />
+    <Project Path="samples/NetWasm.IMGUI.SpaceInvaders/NetWasm.IMGUI.SpaceInvaders.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NetWasm.IMGUI.Tests/NetWasm.IMGUI.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <NetWasmJavaScriptModule Include="$(MSBuildThisFileDirectory)../wwwroot/netwasm.imgui.mjs"
+                             Module="nwimgui.host" />
+  </ItemGroup>
+</Project>

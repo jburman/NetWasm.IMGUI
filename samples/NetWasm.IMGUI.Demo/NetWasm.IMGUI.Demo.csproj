@@ -1,0 +1,19 @@
+<Project Sdk="NetWasm.Sdk">
+  <PropertyGroup>
+    <OutputType>JsModule</OutputType>
+    <NetWasmJavaScriptHosts>page</NetWasmJavaScriptHosts>
+    <TargetFramework>net10.0-netwasm</TargetFramework>
+    <NetWasmGarbageCollector>NetWasmGen</NetWasmGarbageCollector>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NetWasm.IMGUI\NetWasm.IMGUI.csproj" />
+    <ProjectReference Include="..\..\src\NetWasm.IMGUI.Browser\NetWasm.IMGUI.Browser.csproj" />
+  </ItemGroup>
+
+  <Import Project="..\..\src\NetWasm.IMGUI.Browser\buildTransitive\NetWasm.IMGUI.Browser.targets" />
+
+  <ItemGroup>
+    <Content Include="index.html;app.mjs" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
