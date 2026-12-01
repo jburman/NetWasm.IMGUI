@@ -5,6 +5,7 @@
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/NetWasm.IMGUI.Demo/NetWasm.IMGUI.Demo.csproj" />
+    <Project Path="samples/NetWasm.IMGUI.DoomSharp/NetWasm.IMGUI.DoomSharp.csproj" />
     <Project Path="samples/NetWasm.IMGUI.Notepad/NetWasm.IMGUI.Notepad.csproj" />
     <Project Path="samples/NetWasm.IMGUI.SpaceInvaders/NetWasm.IMGUI.SpaceInvaders.csproj" />
   </Folder>

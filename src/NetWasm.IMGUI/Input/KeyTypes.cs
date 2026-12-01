@@ -39,6 +39,8 @@ public enum KeyCode : uint
     Backspace = 8,
     Tab = 9,
     Enter = 13,
+    Shift = 16,
+    Control = 17,
     Escape = 27,
     Space = 32,
     PageUp = 33,

@@ -157,6 +157,7 @@ public sealed partial class ImGuiContext
     public uint GetId(int key) => Ids.GetId(key);
 
     internal void SetFocusedWantsTab() => _focusedWantsTab = true;
+    public void SuppressTabFocusCycle() => _focusedWantsTab = true;
 
     // --- Hit-Test & Interaction Helpers ---
     public bool CheckInteractiveState(

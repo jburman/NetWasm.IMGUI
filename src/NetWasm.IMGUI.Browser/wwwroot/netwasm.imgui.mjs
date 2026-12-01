@@ -316,7 +316,8 @@ const state = {
   atlasCtx2d: null,
   glyphTintCanvas: null,
   glyphTintCtx: null,
-  imageCache: new Map(), // textureId -> { rgba, width, height, canvas2d }
+  tintedGlyphCache: new Map(),
+  imageCache: new Map(), // textureId -> { rgba, width, height, canvas2d, ctx2d, imageData }
   windowListenersAttached: false,
 };
 
@@ -451,7 +452,7 @@ function attachInputListeners(canvas) {
     const mod = getModifiers(e, e.repeat);
     const ctrlOrMeta = e.ctrlKey || e.metaKey;
     const isShortcut = ctrlOrMeta && (code === 65 || code === 67 || code === 86 || code === 88 || code === 83 || code === 70 || code === 90 || code === 89);
-    const isNav = code === 9 || code === 8 || code === 13 || code === 27 || (code >= 33 && code <= 40) || code === 46;
+    const isNav = code === 9 || code === 8 || code === 13 || code === 27 || (code >= 33 && code <= 40) || code === 46 || code === 112 || code === 116 || code === 120;
     if (isShortcut || isNav || (e.target === state.canvas && e.key === " ")) {
       // Allow browser paste event to fire when Ctrl+V is pressed inside hiddenInput
       if (!(ctrlOrMeta && code === 86 && e.target === state.hiddenInput)) {
@@ -852,7 +853,9 @@ function flushFrameCanvas2d(primitives, primCount, clipRects, clipCount, batches
   const physW = state.canvas.width;
   const physH = state.canvas.height;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, physW, physH);
+  if (((clearColor >>> 24) & 0xFF) < 255) {
+    ctx.clearRect(0, 0, physW, physH);
+  }
   ctx.fillStyle = rgbaCss(clearColor);
   ctx.fillRect(0, 0, physW, physH);
 
@@ -866,7 +869,7 @@ function flushFrameCanvas2d(primitives, primCount, clipRects, clipCount, batches
   const cdv = clipCount > 0 ? new DataView(clipRects.buffer, clipRects.byteOffset, clipCount * 16) : null;
   const bdv = new DataView(batches.buffer, batches.byteOffset, batchCount * 16);
 
-  let activeClipIdx = -1;
+  let activeClipIdx = 0;
   let clipped = false;
 
   const applyClip = (idx) => {
@@ -876,7 +879,7 @@ function flushFrameCanvas2d(primitives, primCount, clipRects, clipCount, batches
       clipped = false;
     }
     activeClipIdx = idx;
-    if (cdv && idx >= 0 && idx < clipCount) {
+    if (idx > 0 && cdv && idx < clipCount) {
       const coff = idx * 16;
       const minX = cdv.getFloat32(coff + 0, true);
       const minY = cdv.getFloat32(coff + 4, true);
@@ -946,38 +949,52 @@ function flushFrameCanvas2d(primitives, primCount, clipRects, clipCount, batches
           ctx.stroke();
         }
       } else if (primType === 1) {
-        if (state.atlasCanvas2d && state.glyphTintCtx && (fill >>> 24) > 0) {
+        if (state.atlasCanvas2d && (fill >>> 24) > 0) {
           const sx = Math.floor(u0 * state.atlasSize);
           const sy = Math.floor(v0 * state.atlasSize);
           const sw = Math.max(1, Math.round((u1 - u0) * state.atlasSize));
           const sh = Math.max(1, Math.round((v1 - v0) * state.atlasSize));
-          if (state.glyphTintCanvas.width < sw || state.glyphTintCanvas.height < sh) {
-            state.glyphTintCanvas.width = Math.max(state.glyphTintCanvas.width, sw);
-            state.glyphTintCanvas.height = Math.max(state.glyphTintCanvas.height, sh);
+          const key = `${fill}|${sx}|${sy}|${sw}|${sh}`;
+          let cachedGlyph = state.tintedGlyphCache.get(key);
+          if (!cachedGlyph) {
+            if (state.tintedGlyphCache.size >= 1024) {
+              state.tintedGlyphCache.clear();
+            }
+            cachedGlyph = document.createElement("canvas");
+            cachedGlyph.width = sw;
+            cachedGlyph.height = sh;
+            const gctx = cachedGlyph.getContext("2d");
+            gctx.drawImage(state.atlasCanvas2d, sx, sy, sw, sh, 0, 0, sw, sh);
+            gctx.globalCompositeOperation = "source-in";
+            gctx.fillStyle = rgbaCss(fill);
+            gctx.fillRect(0, 0, sw, sh);
+            state.tintedGlyphCache.set(key, cachedGlyph);
           }
-          const tctx = state.glyphTintCtx;
-          tctx.globalCompositeOperation = "source-over";
-          tctx.clearRect(0, 0, sw, sh);
-          tctx.drawImage(state.atlasCanvas2d, sx, sy, sw, sh, 0, 0, sw, sh);
-          tctx.globalCompositeOperation = "source-in";
-          tctx.fillStyle = rgbaCss(fill);
-          tctx.fillRect(0, 0, sw, sh);
-          tctx.globalCompositeOperation = "source-over";
-          ctx.drawImage(state.glyphTintCanvas, 0, 0, sw, sh, x, y, w, h);
+          ctx.drawImage(cachedGlyph, 0, 0, sw, sh, x, y, w, h);
         }
       } else if (primType === 2) {
         const imgEntry = textureId > 0 ? state.imageCache.get(textureId) : null;
         if (imgEntry && imgEntry.canvas2d) {
-          ctx.save();
-          traceRoundRect(x, y, w, h, radii);
-          ctx.clip();
-          ctx.globalAlpha = ((fill >>> 24) & 0xFF) / 255;
           const sx = u0 * imgEntry.width;
           const sy = v0 * imgEntry.height;
           const sw = (u1 - u0) * imgEntry.width;
           const sh = (v1 - v0) * imgEntry.height;
-          ctx.drawImage(imgEntry.canvas2d, sx, sy, sw, sh, x, y, w, h);
-          ctx.restore();
+          const alphaByte = (fill >>> 24) & 0xFF;
+          const prevSmooth = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = false;
+          if (radii === 0 && alphaByte === 255) {
+            ctx.drawImage(imgEntry.canvas2d, sx, sy, sw, sh, x, y, w, h);
+          } else {
+            ctx.save();
+            if (radii !== 0) {
+              traceRoundRect(x, y, w, h, radii);
+              ctx.clip();
+            }
+            ctx.globalAlpha = alphaByte / 255;
+            ctx.drawImage(imgEntry.canvas2d, sx, sy, sw, sh, x, y, w, h);
+            ctx.restore();
+          }
+          ctx.imageSmoothingEnabled = prevSmooth;
         }
       } else if (primType === 3) {
         if ((fill >>> 24) > 0 && blurR > 0) {
@@ -1129,18 +1146,42 @@ export function uploadImageTexture(textureId, rgba, width, height) {
   if (textureId <= 0 || width <= 0 || height <= 0) return;
 
   const copyBytes = new Uint8Array(rgba.buffer, rgba.byteOffset, width * height * 4);
-  const ownedCopy = new Uint8Array(copyBytes);
-  const cached = {
-    rgba: ownedCopy,
-    width,
-    height,
-    canvas2d: state.backend === "canvas2d" ? createCanvas2dFromRgba(ownedCopy, width, height) : null,
-  };
-  state.imageCache.set(textureId, cached);
 
-  if (!state.device) return;
+  if (state.backend === "canvas2d") {
+    let cached = state.imageCache.get(textureId);
+    if (cached && cached.canvas2d && cached.width === width && cached.height === height) {
+      if (!cached.ctx2d) cached.ctx2d = cached.canvas2d.getContext("2d");
+      if (!cached.imageData) cached.imageData = cached.ctx2d.createImageData(width, height);
+      cached.imageData.data.set(copyBytes);
+      cached.ctx2d.putImageData(cached.imageData, 0, 0);
+      return;
+    }
+    const c = createCanvas2dFromRgba(copyBytes, width, height);
+    const cctx = c.getContext("2d");
+    const imgData = cctx.createImageData(width, height);
+    imgData.data.set(copyBytes);
+    cctx.putImageData(imgData, 0, 0);
+    state.imageCache.set(textureId, { rgba: null, width, height, canvas2d: c, ctx2d: cctx, imageData: imgData });
+    return;
+  }
+
+  if (state.backend === "none" || !state.device) {
+    const ownedCopy = new Uint8Array(copyBytes);
+    state.imageCache.set(textureId, { rgba: ownedCopy, width, height, canvas2d: null, ctx2d: null, imageData: null });
+    return;
+  }
 
   const existing = state.imageTextures.get(textureId);
+  if (existing && existing.width === width && existing.height === height) {
+    state.device.queue.writeTexture(
+      { texture: existing.texture },
+      copyBytes,
+      { bytesPerRow: width * 4 },
+      [width, height, 1]
+    );
+    return;
+  }
+
   if (existing) {
     existing.texture.destroy();
   }
@@ -1327,6 +1368,7 @@ function ensureAtlasContext(w, h) {
 }
 
 function resetGlyphAtlas(grow = false) {
+  state.tintedGlyphCache.clear();
   if (state.backend === "canvas2d" && state.atlasCanvas2d && state.atlasCtx2d) {
     if (grow && state.atlasSize < 4096) {
       state.atlasSize = 4096;
