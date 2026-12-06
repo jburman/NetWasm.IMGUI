@@ -408,9 +408,10 @@ public sealed partial class ImGuiContext
         boxStyle.ClipContent = true;
 
         int nodeIdx = Layout.AddLeaf(in boxStyle, wid, isInteractive: true, blocksPointer: true, focusable: true);
+        Layout.GetNode(nodeIdx).IsTextInput = true;
 
         float drawTextX = padX + gutterW - ws.ScrollX;
-        float drawTextY = multiline ? padY - ws.ScrollY : MathF.Max(2f, (boxH - lineH) * 0.5f);
+        float drawTextY = multiline ? padY - ws.ScrollY : (boxH - lineH) * 0.5f;
 
         // Optional line-number gutter
         if (multiline && showLineNumbers)

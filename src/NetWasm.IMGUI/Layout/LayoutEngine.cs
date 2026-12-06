@@ -602,7 +602,7 @@ public sealed class LayoutEngine
                 pushedClip = true;
             }
 
-            if (n.IsInteractive || n.BlocksPointer)
+            if (n.IsInteractive || n.BlocksPointer || n.WidgetId != 0)
             {
                 hitTests.Record(new HitTestEntry
                 {
@@ -613,6 +613,7 @@ public sealed class LayoutEngine
                     IsInteractive = n.IsInteractive,
                     BlocksPointer = n.BlocksPointer || targetLayer >= ZLayer.Popup,
                     Focusable = n.Focusable,
+                    IsTextInput = n.IsTextInput,
                 });
             }
 
@@ -692,7 +693,7 @@ public sealed class LayoutEngine
         float lineH = shaper.GetLineHeight(n.FontFamily, n.FontSize);
         float totalH = n.WrappedLineCount * lineH;
         float startY = n.FinalY + n.Style.Padding.Top
-            + (n.VerticalCenterText ? MathF.Max(0f, (innerH - totalH) * 0.5f) : 0f);
+            + (n.VerticalCenterText ? (innerH - totalH) * 0.5f : 0f);
 
         if (n.Ellipsis && n.WrappedLineCount == 1)
         {

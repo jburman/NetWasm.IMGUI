@@ -2,7 +2,7 @@
 
 **A WebGPU-backed Immediate Mode UI primitives library for C# compiled to standalone WebAssembly via [NetWasm](https://github.com/zion-sati/NetWasm).**
 
-**[Try the Live Online Samples](https://ambitious-mud-0ec34900f.8.azurestaticapps.net/)** — Showcase & 2K Stress Test · Notepad Clone · Space Invaders · DoomSharp
+**[Try the Live Online Samples](https://ambitious-mud-0ec34900f.8.azurestaticapps.net/)** — Showcase & 2K Stress Test · Notepad Clone · Space Invaders · Laser Hockey · DoomSharp
 
 `NetWasm.IMGUI` provides the rendering, three-pass flex layout, DPR-aware text shaping/atlas, input handling, and interactive primitives needed to build 60–120 FPS tool-grade UIs, editors, and games in pure C# with zero external JavaScript build tools.
 
@@ -28,6 +28,7 @@ Live host: **https://ambitious-mud-0ec34900f.8.azurestaticapps.net/**
 | [**Showcase & 2K Stress Test**](samples/NetWasm.IMGUI.Demo) | [Launch](https://ambitious-mud-0ec34900f.8.azurestaticapps.net/demo/) | 273 KB | Multi-pane editor, live theme/radius/font sliders, procedural `Image` batch split, 1,000-row virtualized list, `Popup` & `Tooltip`, 2,000-primitive animated stress test | `dotnet run --project samples/NetWasm.IMGUI.Demo` |
 | [**Notepad Clone**](samples/NetWasm.IMGUI.Notepad) | [Launch](https://ambitious-mud-0ec34900f.8.azurestaticapps.net/notepad/) | 226 KB | Monospace multiline editor with line numbers, word wrap, bounded Undo/Redo (`Ctrl+Z`/`Ctrl+Y`), Find & Replace (`Ctrl+F`), local file Open/Save, unsaved-changes confirmation popup | `dotnet run --project samples/NetWasm.IMGUI.Notepad` |
 | [**Space Invaders**](samples/NetWasm.IMGUI.SpaceInvaders) | [Launch](https://ambitious-mud-0ec34900f.8.azurestaticapps.net/space-invaders/) | 186 KB | 60 FPS arcade game with 5×11 animated alien formation, Mystery UFO, 4 destructible pixel-grid shields, particle bursts, procedural badge texture, and HUD/pause overlays | `dotnet run --project samples/NetWasm.IMGUI.SpaceInvaders` |
+| [**Laser Hockey**](samples/NetWasm.IMGUI.LaserHockey) | [Launch](https://ambitious-mud-0ec34900f.8.azurestaticapps.net/laser-hockey/) | 269 KB | Mobile-first vertical neon air hockey showcasing touch-drag controls, touch sliders, phone keyboard player tag input, 6× sub-stepped physics, spark bursts, and a PC AI opponent | `dotnet run --project samples/NetWasm.IMGUI.LaserHockey` |
 | [**DoomSharp**](samples/NetWasm.IMGUI.DoomSharp) | [Launch](https://ambitious-mud-0ec34900f.8.azurestaticapps.net/doomsharp/) | 3.8 MB (`-O3`) | Pure C# Doom engine running Freedoom (`freedoom1.wad`) with live FPS & frame-time HUD, `640×400`/`480×300`/`320×200` resolution toggle, 35 Hz render-on-tick pacing, WebAudio SFX/music, pointer-lock mouse look, and `localStorage` saves | `dotnet run --project samples/NetWasm.IMGUI.DoomSharp` |
 
 ---
@@ -125,10 +126,11 @@ NetWasm.IMGUI/
 ├── samples/
 │   ├── NetWasm.IMGUI.Demo/                  # Showcase & 2,000-primitive stress test
 │   ├── NetWasm.IMGUI.DoomSharp/             # DoomSharp port (Freedoom + live FPS counter)
+│   ├── NetWasm.IMGUI.LaserHockey/           # Vertical neon Laser Hockey (mobile touch + PC AI)
 │   ├── NetWasm.IMGUI.Notepad/               # Notepad clone
 │   └── NetWasm.IMGUI.SpaceInvaders/         # Space Invaders game
 └── tests/
-    └── NetWasm.IMGUI.Tests/                 # 32 xUnit headless tests (ABI, layout, 0-alloc frame, text, widgets, sample engines)
+    └── NetWasm.IMGUI.Tests/                 # 39 xUnit headless tests (ABI, layout, 0-alloc frame, text, touch, widgets, sample engines)
 ```
 
 ---
@@ -152,6 +154,7 @@ dotnet test tests/NetWasm.IMGUI.Tests/NetWasm.IMGUI.Tests.csproj --no-restore
 dotnet run --project samples/NetWasm.IMGUI.Demo
 dotnet run --project samples/NetWasm.IMGUI.Notepad
 dotnet run --project samples/NetWasm.IMGUI.SpaceInvaders
+dotnet run --project samples/NetWasm.IMGUI.LaserHockey
 dotnet run --project samples/NetWasm.IMGUI.DoomSharp
 ```
 
@@ -163,6 +166,7 @@ dotnet run --project samples/NetWasm.IMGUI.DoomSharp
 dotnet publish samples/NetWasm.IMGUI.Demo/NetWasm.IMGUI.Demo.csproj -c Release -o dist/demo
 dotnet publish samples/NetWasm.IMGUI.Notepad/NetWasm.IMGUI.Notepad.csproj -c Release -o dist/notepad
 dotnet publish samples/NetWasm.IMGUI.SpaceInvaders/NetWasm.IMGUI.SpaceInvaders.csproj -c Release -o dist/space-invaders
+dotnet publish samples/NetWasm.IMGUI.LaserHockey/NetWasm.IMGUI.LaserHockey.csproj -c Release -o dist/laser-hockey
 dotnet publish samples/NetWasm.IMGUI.DoomSharp/NetWasm.IMGUI.DoomSharp.csproj -c Release -o dist/doomsharp
 ```
 

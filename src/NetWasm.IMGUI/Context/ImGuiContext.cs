@@ -102,9 +102,16 @@ public sealed partial class ImGuiContext
         }
 
         // Compute HotId from previous frame's Z-layered hit-test cache.
-        // If ActiveId is held (pointer capture), HotId tracks only when hovering same widget or stays locked.
+        // On touchscreens, clear HotId after the finger lifts so controls do not stay stuck in hover state.
         uint hit = HitTests.HitTest(Input.PointerPos);
-        HotId = hit;
+        if (Input.IsTouchPointer && !Input.IsMouseDown(MouseButton.Left) && !Input.IsMouseReleased(MouseButton.Left) && ActiveId == 0)
+        {
+            HotId = 0;
+        }
+        else
+        {
+            HotId = hit;
+        }
 
         // Keyboard Tab focus cycling (skip if a multiline TextInput wants Tab or key already consumed)
         if (Input.IsKeyPressed(KeyCode.Tab, allowRepeat: true) && !Input.ConsumedKey && !_focusedWantsTab)

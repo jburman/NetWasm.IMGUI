@@ -42,6 +42,7 @@ public sealed class InputState
     public bool FocusLostThisFrame { get; private set; }
     public bool HasAnyInputThisFrame { get; private set; }
     public bool DoubleClicked => _doubleClicked;
+    public bool IsTouchPointer { get; private set; }
 
     public bool ConsumedPointer { get; set; }
     public bool ConsumedWheel { get; set; }
@@ -109,10 +110,12 @@ public sealed class InputState
             {
                 case InputEventType.PointerMove:
                     PointerPos = new Vec2(ev.X, ev.Y);
+                    IsTouchPointer = (ev.Modifiers & (uint)KeyModifiers.Touch) != 0;
                     break;
 
                 case InputEventType.PointerDown:
                     PointerPos = new Vec2(ev.X, ev.Y);
+                    IsTouchPointer = (ev.Modifiers & (uint)KeyModifiers.Touch) != 0;
                     if (ev.Code < (uint)_mouseDown.Length)
                     {
                         if (!_mouseDown[ev.Code])
@@ -124,7 +127,8 @@ public sealed class InputState
                         {
                             float dx = PointerPos.X - _lastClickPos.X;
                             float dy = PointerPos.Y - _lastClickPos.Y;
-                            if (totalTimeSeconds - _lastClickTime <= 0.35 && (dx * dx + dy * dy) <= 36f)
+                            float dblRadiusSq = IsTouchPointer ? 400f : 36f;
+                            if (totalTimeSeconds - _lastClickTime <= 0.35 && (dx * dx + dy * dy) <= dblRadiusSq)
                             {
                                 _doubleClicked = true;
                                 _lastClickTime = -10.0;
@@ -140,6 +144,7 @@ public sealed class InputState
 
                 case InputEventType.PointerUp:
                     PointerPos = new Vec2(ev.X, ev.Y);
+                    IsTouchPointer = (ev.Modifiers & (uint)KeyModifiers.Touch) != 0;
                     if (ev.Code < (uint)_mouseDown.Length)
                     {
                         _mouseDown[ev.Code] = false;

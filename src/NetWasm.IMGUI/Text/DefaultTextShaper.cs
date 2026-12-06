@@ -10,8 +10,14 @@ public sealed class DefaultTextShaper : ITextShaper
     public float GetLineHeight(FontFamily family, float fontSize) =>
         MathF.Round(fontSize * 1.38f);
 
-    public float GetAscent(FontFamily family, float fontSize) =>
-        fontSize * 0.82f;
+    public float GetAscent(FontFamily family, float fontSize)
+    {
+        // Distribute leading evenly above/below the cap-height (~0.72 * fontSize)
+        // so single-line text sits optically centered inside line boxes and controls.
+        float lineH = GetLineHeight(family, fontSize);
+        float capHeight = fontSize * 0.72f;
+        return (lineH + capHeight) * 0.5f;
+    }
 
     public float GetFallbackAdvance(FontFamily family, float fontSize) =>
         family == FontFamily.Mono ? fontSize * 0.60f : fontSize * 0.52f;

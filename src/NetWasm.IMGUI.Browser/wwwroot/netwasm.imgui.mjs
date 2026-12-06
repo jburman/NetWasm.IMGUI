@@ -302,6 +302,10 @@ const state = {
   pendingTextPayloads: [],
   hiddenInput: null,
   isComposing: false,
+  activePointerId: null,
+  textInputRegions: [],
+  lastKeyEmittedChar: false,
+  lastKeyHandledEdit: false,
   atlasSize: 2048,
   atlasPenX: 2,
   atlasPenY: 2,
@@ -333,6 +337,8 @@ const EV_DPR_CHANGE = 9;
 const EV_CLIPBOARD_PASTE = 10;
 const EV_IME_COMMIT = 11;
 const EV_FOCUS_LOST = 12;
+const MOD_TOUCH = 32;
+const INPUT_SENTINEL = "\u200B";
 
 function getModifiers(e, isRepeat = false) {
   let m = 0;
@@ -341,6 +347,7 @@ function getModifiers(e, isRepeat = false) {
   if (e.altKey) m |= 4;
   if (e.metaKey) m |= 8;
   if (isRepeat) m |= 16;
+  if (e.pointerType === "touch") m |= MOD_TOUCH;
   return m;
 }
 
@@ -398,44 +405,134 @@ export function getViewportWidth() { return state.viewportW; }
 export function getViewportHeight() { return state.viewportH; }
 export function getDpr() { return state.dpr; }
 
+function findHitTextInputRegion(x, y) {
+  const list = state.textInputRegions;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const r = list[i];
+    if (x >= r.x && y >= r.y && x <= r.x + r.w && y <= r.y + r.h) {
+      return r;
+    }
+  }
+  return null;
+}
+
+function resetHiddenInputSentinel(el) {
+  if (!el || state.isComposing) return;
+  if (el.value !== INPUT_SENTINEL) {
+    el.value = INPUT_SENTINEL;
+  }
+  try {
+    el.setSelectionRange(1, 1);
+  } catch {}
+}
+
+function focusHiddenInputAt(rect) {
+  if (!state.canvas) return;
+  const el = ensureHiddenInput();
+  if (!el) return;
+  const r = state.canvas.getBoundingClientRect();
+  const clampedX = Math.max(0, Math.min(state.viewportW - 4, rect.x));
+  const clampedY = Math.max(0, Math.min(state.viewportH - 24, rect.y));
+  el.style.left = `${Math.round(r.left + clampedX)}px`;
+  el.style.top = `${Math.round(r.top + clampedY)}px`;
+  el.style.height = `${Math.max(20, Math.round(rect.h || 24))}px`;
+  resetHiddenInputSentinel(el);
+  if (document.activeElement !== el) {
+    try {
+      el.focus({ preventScroll: true });
+    } catch {
+      el.focus();
+    }
+  }
+}
+
 function attachInputListeners(canvas) {
   if (!canvas.hasAttribute("tabindex")) {
     canvas.tabIndex = 0;
   }
   canvas.style.outline = "none";
+  canvas.style.touchAction = "none";
+  canvas.style.userSelect = "none";
+  canvas.style.webkitUserSelect = "none";
+  canvas.style.webkitTouchCallout = "none";
 
-  const getLocalCoords = (e) => {
+  const getLocalCoords = (clientX, clientY) => {
     const r = canvas.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
+    return [clientX - r.left, clientY - r.top];
   };
 
   canvas.addEventListener("pointermove", (e) => {
-    const [x, y] = getLocalCoords(e);
-    pushEvent(EV_POINTER_MOVE, getModifiers(e), e.button | 0, e.pointerId | 0, x, y);
+    if (state.activePointerId !== null && e.pointerId !== state.activePointerId) return;
+    const [x, y] = getLocalCoords(e.clientX, e.clientY);
+    const btn = e.pointerType === "touch" ? 0 : (e.button | 0);
+    pushEvent(EV_POINTER_MOVE, getModifiers(e), btn, e.pointerId | 0, x, y);
   });
 
   canvas.addEventListener("pointerdown", (e) => {
-    const [x, y] = getLocalCoords(e);
+    if (state.activePointerId !== null && e.pointerId !== state.activePointerId) return;
+    state.activePointerId = e.pointerId;
+    const [x, y] = getLocalCoords(e.clientX, e.clientY);
+    const isTouch = e.pointerType === "touch";
+    const btn = isTouch ? 0 : (e.button | 0);
     try { canvas.setPointerCapture(e.pointerId); } catch {}
-    if (!state.hiddenInput || document.activeElement !== state.hiddenInput) {
+
+    // Synchronously focus/blur hiddenInput inside the user gesture so mobile soft keyboards open reliably
+    const hitTextRegion = findHitTextInputRegion(x, y);
+    if (hitTextRegion) {
+      focusHiddenInputAt(hitTextRegion);
+    } else if (state.hiddenInput && document.activeElement === state.hiddenInput) {
+      state.hiddenInput.blur();
+      if (!isTouch) {
+        canvas.focus({ preventScroll: true });
+      }
+    } else if (!isTouch) {
       canvas.focus({ preventScroll: true });
     }
-    pushEvent(EV_POINTER_DOWN, getModifiers(e), e.button | 0, e.pointerId | 0, x, y);
+
+    pushEvent(EV_POINTER_DOWN, getModifiers(e), btn, e.pointerId | 0, x, y);
   });
 
   canvas.addEventListener("pointerup", (e) => {
-    const [x, y] = getLocalCoords(e);
+    if (state.activePointerId !== null && e.pointerId !== state.activePointerId) return;
+    state.activePointerId = null;
+    const [x, y] = getLocalCoords(e.clientX, e.clientY);
+    const isTouch = e.pointerType === "touch";
+    const btn = isTouch ? 0 : (e.button | 0);
     try {
       if (canvas.hasPointerCapture(e.pointerId)) {
         canvas.releasePointerCapture(e.pointerId);
       }
     } catch {}
-    pushEvent(EV_POINTER_UP, getModifiers(e), e.button | 0, e.pointerId | 0, x, y);
+    if (isTouch) {
+      const hitTextRegion = findHitTextInputRegion(x, y);
+      if (hitTextRegion) {
+        focusHiddenInputAt(hitTextRegion);
+      }
+    }
+    pushEvent(EV_POINTER_UP, getModifiers(e), btn, e.pointerId | 0, x, y);
   });
 
   canvas.addEventListener("pointercancel", (e) => {
-    const [x, y] = getLocalCoords(e);
-    pushEvent(EV_POINTER_UP, getModifiers(e), e.button | 0, e.pointerId | 0, x, y);
+    if (state.activePointerId !== null && e.pointerId !== state.activePointerId) return;
+    state.activePointerId = null;
+    const [x, y] = getLocalCoords(e.clientX, e.clientY);
+    const btn = e.pointerType === "touch" ? 0 : (e.button | 0);
+    pushEvent(EV_POINTER_UP, getModifiers(e), btn, e.pointerId | 0, x, y);
+  });
+
+  // Prevent browser pan/zoom/pull-to-refresh during touch drags while preserving tap focus on touchend
+  canvas.addEventListener("touchmove", (e) => {
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+
+  canvas.addEventListener("touchend", (e) => {
+    const touch = e.changedTouches && e.changedTouches[0];
+    if (!touch) return;
+    const [x, y] = getLocalCoords(touch.clientX, touch.clientY);
+    const hitTextRegion = findHitTextInputRegion(x, y);
+    if (hitTextRegion) {
+      focusHiddenInputAt(hitTextRegion);
+    }
   });
 
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -447,12 +544,18 @@ function attachInputListeners(canvas) {
 
   const handleKeyDown = (e) => {
     state.lastKeyEmittedChar = false;
+    state.lastKeyHandledEdit = false;
     if (state.isComposing) return;
     const code = mapKeyCode(e);
+    // Android virtual keyboards emit keyCode=229 / key="Unidentified"; let input/composition events handle them
+    if (code === 229 || e.key === "Unidentified") return;
     const mod = getModifiers(e, e.repeat);
     const ctrlOrMeta = e.ctrlKey || e.metaKey;
     const isShortcut = ctrlOrMeta && (code === 65 || code === 67 || code === 86 || code === 88 || code === 83 || code === 70 || code === 90 || code === 89);
     const isNav = code === 9 || code === 8 || code === 13 || code === 27 || (code >= 33 && code <= 40) || code === 46 || code === 112 || code === 116 || code === 120;
+    if (code === 8 || code === 13 || code === 46) {
+      state.lastKeyHandledEdit = true;
+    }
     if (isShortcut || isNav || (e.target === state.canvas && e.key === " ")) {
       // Allow browser paste event to fire when Ctrl+V is pressed inside hiddenInput
       if (!(ctrlOrMeta && code === 86 && e.target === state.hiddenInput)) {
@@ -470,7 +573,9 @@ function attachInputListeners(canvas) {
   };
 
   const handleKeyUp = (e) => {
-    pushEvent(EV_KEY_UP, getModifiers(e), mapKeyCode(e), 0, 0, 0);
+    const code = mapKeyCode(e);
+    if (code === 229 || e.key === "Unidentified") return;
+    pushEvent(EV_KEY_UP, getModifiers(e), code, 0, 0, 0);
   };
 
   if (!state.windowListenersAttached) {
@@ -489,8 +594,16 @@ function attachInputListeners(canvas) {
     });
 
     window.addEventListener("blur", () => {
+      state.activePointerId = null;
       pushEvent(EV_FOCUS_LOST, 0, 0, 0, 0, 0);
     });
+
+    if (typeof window.visualViewport !== "undefined" && window.visualViewport) {
+      window.visualViewport.addEventListener("resize", () => {
+        syncCanvasSize();
+        pushEvent(EV_RESIZE, 0, 0, 0, state.viewportW, state.viewportH);
+      });
+    }
 
     const watchDpr = () => {
       if (state.dprMedia) {
@@ -1237,15 +1350,36 @@ export function drainInputEvents(outEvents, maxEvents) {
   return count;
 }
 
+export function syncTextInputRegions(rects, count) {
+  state.textInputRegions.length = 0;
+  if (count <= 0 || !rects) return;
+  const dv = new DataView(rects.buffer, rects.byteOffset, Math.min(rects.byteLength, count * 16));
+  const n = Math.min(count, Math.floor(dv.byteLength / 16));
+  for (let i = 0; i < n; i++) {
+    const off = i * 16;
+    state.textInputRegions.push({
+      x: dv.getFloat32(off + 0, true),
+      y: dv.getFloat32(off + 4, true),
+      w: dv.getFloat32(off + 8, true),
+      h: dv.getFloat32(off + 12, true),
+    });
+  }
+}
+
 function ensureHiddenInput() {
   if (state.hiddenInput || typeof document === "undefined") return state.hiddenInput;
   const el = document.createElement("textarea");
   el.setAttribute("aria-hidden", "true");
   el.setAttribute("autocapitalize", "off");
   el.setAttribute("autocomplete", "off");
+  el.setAttribute("autocorrect", "off");
   el.setAttribute("spellcheck", "false");
-  el.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:20px;opacity:0;pointer-events:none;border:0;padding:0;margin:0;resize:none;overflow:hidden;z-index:-1;";
+  el.setAttribute("enterkeyhint", "done");
+  el.setAttribute("inputmode", "text");
+  // font-size:16px prevents iOS Safari auto-zoom; opacity:0.001 keeps element focusable on iOS/Android
+  el.style.cssText = "position:fixed;left:0;top:0;width:2px;height:24px;font-size:16px;line-height:20px;opacity:0.001;color:transparent;background:transparent;caret-color:transparent;pointer-events:none;border:0;padding:0;margin:0;resize:none;overflow:hidden;z-index:-1;";
   document.body.appendChild(el);
+  resetHiddenInputSentinel(el);
 
   el.addEventListener("compositionstart", () => {
     state.isComposing = true;
@@ -1253,8 +1387,9 @@ function ensureHiddenInput() {
 
   el.addEventListener("compositionend", (e) => {
     state.isComposing = false;
-    const committed = e.data || el.value;
-    el.value = "";
+    const raw = e.data || el.value || "";
+    const committed = raw.replace(/\u200B/g, "");
+    resetHiddenInputSentinel(el);
     if (committed) {
       state.pendingTextPayloads.push(committed);
       pushEvent(EV_IME_COMMIT, 0, 0, committed.length, 0, 0);
@@ -1264,7 +1399,7 @@ function ensureHiddenInput() {
   el.addEventListener("paste", (e) => {
     e.preventDefault();
     const text = e.clipboardData ? e.clipboardData.getData("text/plain") : "";
-    el.value = "";
+    resetHiddenInputSentinel(el);
     if (text) {
       state.pendingTextPayloads.push(text);
       pushEvent(EV_CLIPBOARD_PASTE, 0, 0, text.length, 0, 0);
@@ -1273,19 +1408,73 @@ function ensureHiddenInput() {
 
   el.addEventListener("input", (e) => {
     if (state.isComposing) return;
-    // Handle virtual keyboard / voice / dead-key insertion when keydown did not emit EV_TEXT_CHAR
-    const val = el.value;
-    el.value = "";
-    if (val && e.inputType !== "insertFromPaste") {
-      // Only forward multi-char or non-standard input events not already handled by keydown
-      if (e.inputType === "insertText" && val.length === 1 && !state.lastKeyEmittedChar) {
-        state.pendingTextPayloads.push(val);
-        pushEvent(EV_IME_COMMIT, 0, 0, val.length, 0, 0);
-      } else if (val.length > 1) {
-        state.pendingTextPayloads.push(val);
-        pushEvent(EV_IME_COMMIT, 0, 0, val.length, 0, 0);
-      }
+    const inputType = e.inputType || "";
+    if (inputType === "insertFromPaste") {
+      resetHiddenInputSentinel(el);
+      return;
     }
+
+    if (inputType === "deleteContentBackward" || (inputType === "" && el.value === "")) {
+      if (!state.lastKeyHandledEdit) {
+        pushEvent(EV_KEY_DOWN, 0, 8, 0, 0, 0);
+        pushEvent(EV_KEY_UP, 0, 8, 0, 0, 0);
+      }
+      state.lastKeyHandledEdit = false;
+      resetHiddenInputSentinel(el);
+      return;
+    }
+
+    if (inputType === "deleteWordBackward") {
+      if (!state.lastKeyHandledEdit) {
+        pushEvent(EV_KEY_DOWN, 2, 8, 0, 0, 0);
+        pushEvent(EV_KEY_UP, 0, 8, 0, 0, 0);
+      }
+      state.lastKeyHandledEdit = false;
+      resetHiddenInputSentinel(el);
+      return;
+    }
+
+    if (inputType === "deleteContentForward") {
+      if (!state.lastKeyHandledEdit) {
+        pushEvent(EV_KEY_DOWN, 0, 46, 0, 0, 0);
+        pushEvent(EV_KEY_UP, 0, 46, 0, 0, 0);
+      }
+      state.lastKeyHandledEdit = false;
+      resetHiddenInputSentinel(el);
+      return;
+    }
+
+    if (inputType === "insertLineBreak" || inputType === "insertParagraph") {
+      if (!state.lastKeyHandledEdit) {
+        pushEvent(EV_KEY_DOWN, 0, 13, 0, 0, 0);
+        pushEvent(EV_KEY_UP, 0, 13, 0, 0, 0);
+      }
+      state.lastKeyHandledEdit = false;
+      resetHiddenInputSentinel(el);
+      return;
+    }
+
+    const cleaned = (el.value || "").replace(/\u200B/g, "");
+    resetHiddenInputSentinel(el);
+    if (!cleaned) return;
+
+    if (state.lastKeyEmittedChar && cleaned.length === 1) {
+      state.lastKeyEmittedChar = false;
+      return;
+    }
+    state.lastKeyEmittedChar = false;
+
+    if (cleaned === "\n" || cleaned === "\r\n") {
+      if (!state.lastKeyHandledEdit) {
+        pushEvent(EV_KEY_DOWN, 0, 13, 0, 0, 0);
+        pushEvent(EV_KEY_UP, 0, 13, 0, 0, 0);
+      }
+      state.lastKeyHandledEdit = false;
+      return;
+    }
+
+    state.pendingTextPayloads.push(cleaned);
+    pushEvent(EV_IME_COMMIT, 0, 0, cleaned.length, 0, 0);
   });
 
   state.hiddenInput = el;
@@ -1298,11 +1487,18 @@ export function syncTextInputBridge(active, x, y, w, h) {
     const el = ensureHiddenInput();
     if (el) {
       const r = state.canvas.getBoundingClientRect();
-      el.style.left = `${Math.round(r.left + x)}px`;
-      el.style.top = `${Math.round(r.top + y)}px`;
-      el.style.height = `${Math.max(16, Math.round(h))}px`;
+      const clampedX = Math.max(0, Math.min(state.viewportW - 4, x));
+      const clampedY = Math.max(0, Math.min(state.viewportH - 24, y));
+      el.style.left = `${Math.round(r.left + clampedX)}px`;
+      el.style.top = `${Math.round(r.top + clampedY)}px`;
+      el.style.height = `${Math.max(20, Math.round(h))}px`;
+      resetHiddenInputSentinel(el);
       if (document.activeElement !== el) {
-        el.focus({ preventScroll: true });
+        try {
+          el.focus({ preventScroll: true });
+        } catch {
+          el.focus();
+        }
       }
     }
     if (!state.caretBlinkTimer) {
@@ -1312,8 +1508,9 @@ export function syncTextInputBridge(active, x, y, w, h) {
     }
   } else {
     if (state.hiddenInput && document.activeElement === state.hiddenInput) {
-      state.hiddenInput.value = "";
-      state.canvas.focus({ preventScroll: true });
+      state.isComposing = false;
+      resetHiddenInputSentinel(state.hiddenInput);
+      state.hiddenInput.blur();
     }
     if (state.caretBlinkTimer) {
       clearInterval(state.caretBlinkTimer);

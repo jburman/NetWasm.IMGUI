@@ -12,6 +12,7 @@ public struct HitTestEntry
     public bool IsInteractive;
     public bool BlocksPointer;
     public bool Focusable;
+    public bool IsTextInput;
 }
 
 /// <summary>
@@ -161,6 +162,37 @@ public sealed class HitTestCache
             ? (found - 1 + _prevFocusableCount) % _prevFocusableCount
             : (found + 1) % _prevFocusableCount;
         return _prevFocusable[next];
+    }
+
+    public int CopyCurrentTextInputRects(Span<Rect> destination)
+    {
+        if (destination.IsEmpty || _currCount == 0) return 0;
+
+        bool hasPopupBlocker = false;
+        for (int i = 0; i < _currCount; i++)
+        {
+            ref readonly var e = ref _curr[i];
+            if (e.Layer >= ZLayer.Popup && e.BlocksPointer)
+            {
+                hasPopupBlocker = true;
+                break;
+            }
+        }
+
+        int written = 0;
+        for (int i = 0; i < _currCount && written < destination.Length; i++)
+        {
+            ref readonly var e = ref _curr[i];
+            if (!e.IsTextInput) continue;
+            if (hasPopupBlocker && e.Layer < ZLayer.Popup) continue;
+
+            var visible = Rect.Intersect(e.Bounds, e.ClipRect.ToRect());
+            if (visible.Width > 0f && visible.Height > 0f)
+            {
+                destination[written++] = visible;
+            }
+        }
+        return written;
     }
 
     public void Clear()

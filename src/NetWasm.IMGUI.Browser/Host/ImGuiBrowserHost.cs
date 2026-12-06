@@ -14,6 +14,8 @@ public sealed class ImGuiBrowserHost : IDisposable
     private readonly ImGuiContext _ctx;
     private readonly Action<ImGuiContext> _renderFrame;
     private readonly InputEvent[] _eventBuffer = new InputEvent[256];
+    private readonly Rect[] _textInputRects = new Rect[16];
+    private int _lastTextInputRectCount = -1;
     private GlyphMetric[] _glyphOutBuffer = new GlyphMetric[256];
     private JSSubscription? _frameSub;
     private double _lastTimeMs;
@@ -101,6 +103,15 @@ public sealed class ImGuiBrowserHost : IDisposable
         if (!string.IsNullOrEmpty(_ctx.PendingClipboardWrite))
         {
             ImGuiInterop.SetClipboardText(_ctx.PendingClipboardWrite);
+        }
+
+        int textRegionCount = _ctx.HitTests.CopyCurrentTextInputRects(_textInputRects);
+        if (textRegionCount > 0 || _lastTextInputRectCount != 0)
+        {
+            ImGuiInterop.SyncTextInputRegions(
+                MemoryMarshal.AsBytes(_textInputRects.AsSpan(0, textRegionCount)),
+                textRegionCount);
+            _lastTextInputRectCount = textRegionCount;
         }
 
         if (_ctx.TextFocusedId != 0)

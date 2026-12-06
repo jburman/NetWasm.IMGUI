@@ -49,6 +49,9 @@ public static class ImGuiInterop
     [JSImport("syncTextInputBridge", "nwimgui.host")]
     public static extern void SyncTextInputBridge(int active, float x, float y, float w, float h);
 
+    [JSImport("syncTextInputRegions", "nwimgui.host")]
+    public static extern void SyncTextInputRegions(ReadOnlySpan<byte> rects, int count);
+
     [JSImport("drainTextPayload", "nwimgui.host")]
     public static extern string? DrainTextPayload();
 

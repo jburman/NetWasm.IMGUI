@@ -216,6 +216,7 @@ public sealed partial class ImGuiContext
 
         if (active && HitTests.TryGetPreviousRect(wid, out var prevRect, out _))
         {
+            Input.ConsumedPointer = true;
             float trackLeft = prevRect.X + 8f;
             float trackW = MathF.Max(1f, prevRect.Width - 16f);
             float t = Math.Clamp((Input.PointerPos.X - trackLeft) / trackW, 0f, 1f);
@@ -275,14 +276,14 @@ public sealed partial class ImGuiContext
 
         var trackStyle = BoxStyle.Default;
         trackStyle.Width = SizeSpec.Grow();
-        trackStyle.Height = SizeSpec.Fixed(22f);
+        trackStyle.Height = SizeSpec.Fixed(28f);
         int trackIdx = Layout.AddLeaf(in trackStyle, wid, isInteractive: true, blocksPointer: true, focusable: true);
 
         // Track background
         Layout.AddPaintCmd(trackIdx, new PaintCmd
         {
             Type = PaintCmdType.RoundedRect,
-            X = 4f, Y = 8f, W = MathF.Max(8f, trackWidthGuess - 8f), H = 6f,
+            X = 4f, Y = 11f, W = MathF.Max(8f, trackWidthGuess - 8f), H = 6f,
             FillColor = Theme.ControlBg,
             BorderColor = focused ? Theme.FocusRing : Theme.SurfaceBorder,
             BorderWidth = focused ? 1.5f : 1f,
@@ -292,7 +293,7 @@ public sealed partial class ImGuiContext
         Layout.AddPaintCmd(trackIdx, new PaintCmd
         {
             Type = PaintCmdType.RoundedRect,
-            X = 4f, Y = 8f, W = fillW, H = 6f,
+            X = 4f, Y = 11f, W = fillW, H = 6f,
             FillColor = active ? Theme.AccentActive : Theme.Accent,
             CornerRadii = 3,
         });
@@ -300,7 +301,7 @@ public sealed partial class ImGuiContext
         Layout.AddPaintCmd(trackIdx, new PaintCmd
         {
             Type = PaintCmdType.Circle,
-            X = thumbX, Y = 11f, W = active || hovered ? 8f : 7f,
+            X = thumbX, Y = 14f, W = active || hovered ? 9f : 7.5f,
             FillColor = Color32.White,
             BorderColor = active ? Theme.AccentActive : Theme.Accent,
             BorderWidth = 2f,

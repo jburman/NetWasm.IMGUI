@@ -42,15 +42,23 @@ public sealed partial class ImGuiContext
         {
             bool pointerInside = prevClip.Contains(Input.PointerPos.X, Input.PointerPos.Y)
                 && prevRect.Contains(Input.PointerPos);
-            if (pointerInside && !Input.ConsumedWheel && !HitTests.IsBlockedByHigherLayer(Input.PointerPos, CurrentZLayer))
+            if (pointerInside && !HitTests.IsBlockedByHigherLayer(Input.PointerPos, CurrentZLayer))
             {
-                if (MathF.Abs(Input.WheelDelta.Y) > 0.01f || MathF.Abs(Input.WheelDelta.X) > 0.01f)
+                if (!Input.ConsumedWheel && (MathF.Abs(Input.WheelDelta.Y) > 0.01f || MathF.Abs(Input.WheelDelta.X) > 0.01f))
                 {
                     ws.ScrollY += Input.WheelDelta.Y;
                     ws.ScrollX += Input.WheelDelta.X;
                     if (ws.ScrollY < 0f) ws.ScrollY = 0f;
                     if (ws.ScrollX < 0f) ws.ScrollX = 0f;
                     Input.ConsumedWheel = true;
+                    RequestRedraw();
+                }
+                else if (Input.IsTouchPointer && Input.IsMouseDown(MouseButton.Left) && ActiveId == 0 && !Input.ConsumedPointer &&
+                         (MathF.Abs(Input.PointerDelta.Y) > 0.01f || MathF.Abs(Input.PointerDelta.X) > 0.01f))
+                {
+                    ws.ScrollY = MathF.Max(0f, ws.ScrollY - Input.PointerDelta.Y);
+                    ws.ScrollX = MathF.Max(0f, ws.ScrollX - Input.PointerDelta.X);
+                    Input.ConsumedPointer = true;
                     RequestRedraw();
                 }
             }
@@ -127,10 +135,11 @@ public sealed partial class ImGuiContext
                     FillColor = barStyle.Background,
                     CornerRadii = 3,
                 });
+                float hitW = Input.IsTouchPointer ? 22f : 10f;
                 HitTests.Record(new HitTestEntry
                 {
                     WidgetId = thumbId,
-                    Bounds = new Rect(prevRect.X + prevRect.Width - 12f, prevRect.Y + thumbY, 10f, thumbH),
+                    Bounds = new Rect(prevRect.X + prevRect.Width - hitW - 2f, prevRect.Y + thumbY, hitW, thumbH),
                     ClipRect = new GpuClipRect(prevRect.X, prevRect.Y, prevRect.Right, prevRect.Bottom),
                     Layer = node.Style.ZLayer,
                     IsInteractive = true,

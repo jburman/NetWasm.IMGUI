@@ -14,6 +14,7 @@ public struct LayoutNode
     public bool IsInteractive;
     public bool BlocksPointer;
     public bool Focusable;
+    public bool IsTextInput;
 
     public BoxStyle Style;
 

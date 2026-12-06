@@ -343,7 +343,7 @@ public sealed class TextLayout
         int lineCount = Wrap(text, cache, shaper, family, fontSize, box.Width, wordWrap, ref _scratchLines);
         float lineH = shaper.GetLineHeight(family, fontSize);
         float totalH = lineCount * lineH;
-        float startY = verticalCenter ? box.Y + MathF.Max(0f, (box.Height - totalH) * 0.5f) : box.Y;
+        float startY = verticalCenter ? box.Y + (box.Height - totalH) * 0.5f : box.Y;
 
         for (int li = 0; li < lineCount; li++)
         {

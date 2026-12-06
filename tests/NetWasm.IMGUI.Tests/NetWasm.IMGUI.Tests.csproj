@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\samples\NetWasm.IMGUI.LaserHockey\LaserHockeyGame.cs" Link="Samples\LaserHockeyGame.cs" />
     <Compile Include="..\..\samples\NetWasm.IMGUI.Notepad\NotepadDocument.cs" Link="Samples\NotepadDocument.cs" />
     <Compile Include="..\..\samples\NetWasm.IMGUI.SpaceInvaders\SpaceInvadersGame.cs" Link="Samples\SpaceInvadersGame.cs" />
   </ItemGroup>

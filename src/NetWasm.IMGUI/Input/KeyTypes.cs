@@ -11,6 +11,7 @@ public enum KeyModifiers : uint
     Alt = 1 << 2,
     Meta = 1 << 3,
     Repeat = 1 << 4,
+    Touch = 1 << 5,
 }
 
 public enum MouseButton : uint
